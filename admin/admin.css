@@ -31,6 +31,8 @@ nav button[aria-current=page] { background: var(--navy); color: #fff; }
 .name { font-weight: 700; overflow-wrap: anywhere; }
 .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #eaeff8; color: var(--navy); margin-left: 6px; }
 .tag.green { background: #e2f5ec; color: var(--green); }
+.tag.amber { background: #fff0d9; color: #7a4a00; }
+.card a { color: var(--blue); }
 .tag.red { background: #fdeaea; color: var(--red); }
 .error { color: var(--red); margin: 10px 0 0; }
 #map { height: 56vh; min-height: 320px; border-radius: 12px; border: 1px solid var(--line); margin: 12px 0; }

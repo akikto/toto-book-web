@@ -30,6 +30,8 @@ const MESSAGES = {
   boundary_lines_cross: "The boundary lines cross each other. Undo and mark the points in order.",
   name_and_district_required: "Enter the area name and district.",
   cannot_suspend_yourself: "You cannot suspend your own account.",
+  no_email_login: "This driver signs in by phone, so there is no password to reset.",
+  driver_not_found: "This driver cannot be changed here.",
 };
 
 let toastTimer;
@@ -151,6 +153,7 @@ async function overview(view) {
   const stat = (value, label) => el("div", { class: "card" }, el("b", {}, String(value)), el("span", {}, label));
   view.replaceChildren(el("div", { class: "stats" },
     stat(s.available, "Drivers available now"),
+    stat(s.waiting ?? 0, "Waiting for approval"),
     stat(s.drivers, "Registered drivers"),
     stat(s.suspended, "Suspended drivers"),
     stat(s.calls_today, "Call taps today"),
@@ -164,7 +167,7 @@ async function drivers(view) {
   const list = el("div");
   const count = el("p", { class: "muted" });
   const search = el("input", {
-    class: "grow", type: "search", placeholder: "Name, phone, village or vehicle number",
+    class: "grow", type: "search", placeholder: "Name, phone, email or village",
     "aria-label": "Search drivers",
   });
   const more = el("button", { onclick: () => run(more, load) }, "Load More");
@@ -208,17 +211,37 @@ async function drivers(view) {
         el("div", { class: "name" }, d.display_name,
           d.is_suspended ? tag("Suspended", "red")
             : tag(d.status || "offline", d.status === "available" ? "green" : ""),
-          d.is_verified && tag("Verified", "green")),
-        el("div", {}, [d.phone, d.vehicle_number].filter(Boolean).join(" · ")),
+          d.is_verified ? tag("Approved", "green") : tag("Waiting for approval", "amber")),
+        el("div", {}, d.phone && el("a", { href: `tel:${d.phone}` }, d.phone),
+          d.vehicle_number && ` · ${d.vehicle_number}`),
+        d.email && el("div", { class: "muted" }, d.email),
         el("div", { class: "muted" },
           [d.village_locality, d.area && `Area: ${d.area}`].filter(Boolean).join(" · ")),
         el("div", { class: "muted" },
           `${plural(d.calls, "call tap")} · ${plural(d.reports, "report")} · Joined ${when(d.created_at)}`)),
-      d.is_verified ? action("Remove Verified", "unverify") : action("Mark Verified", "verify"),
+      d.is_verified
+        ? action("Remove Approval", "unverify", false,
+          `Remove approval from ${d.display_name}? Passengers will no longer see this driver.`)
+        : action("Approve", "verify", false,
+          `Did you call ${d.phone} and confirm it belongs to ${d.display_name}?`),
+      d.email && resetButton(d),
       d.is_suspended
         ? action("Unsuspend", "unsuspend")
         : action("Suspend", "suspend", true,
           `Suspend ${d.display_name}? Passengers will no longer see this driver.`));
+  }
+
+  function resetButton(d) {
+    const button = el("button", {
+      onclick: () => {
+        if (!confirm(`Give ${d.display_name} a new password? The old one stops working.`)) return;
+        run(button, async () => {
+          const password = await call("admin_reset_password", { p_driver_id: d.id });
+          alert(`New password for ${d.display_name}:\n\n${password}\n\nTell the driver by phone. It is shown only once.`);
+        });
+      },
+    }, "Reset Password");
+    return button;
   }
 
   const submit = el("button", { class: "main" }, "Search");
@@ -392,7 +415,8 @@ function editArea(view, area, all) {
 
 async function activity(view) {
   const LABELS = {
-    driver_verify: "Marked verified", driver_unverify: "Removed verified",
+    driver_verify: "Approved", driver_unverify: "Removed approval",
+    driver_reset_password: "Reset password",
     driver_suspend: "Suspended", driver_unsuspend: "Unsuspended",
     report_status: "Changed report status", area_save: "Saved area", area_delete: "Deleted area",
   };
